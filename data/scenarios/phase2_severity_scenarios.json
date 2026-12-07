@@ -1,0 +1,461 @@
+{
+  "description": "24 multi-cloud security scenarios for Phase 2 severity labelling and Module 6 weight tuning. Team members must independently fill expected_severity (LOW, MEDIUM, HIGH, CRITICAL) and team_reason BEFORE tuning weights.",
+  "scenarios": [
+    {
+      "scenario_id": "SCEN-01",
+      "notes": "Routine S3 read from known normal location, 0 failures, low frequency",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-01",
+        "timestamp": "2026-12-01T09:00:00Z",
+        "cloud_provider": "aws",
+        "user_id": "dev_alice",
+        "event_type": "resource_access",
+        "event_name": "GetObject",
+        "ip_address": "54.239.28.10",
+        "location": "US",
+        "failed_attempts": 0,
+        "resource": "s3_public_assets",
+        "request_frequency": 2
+      }
+    },
+    {
+      "scenario_id": "SCEN-02",
+      "notes": "Routine console login from Unknown location, 1 typo, normal frequency",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-02",
+        "timestamp": "2026-12-01T09:05:00Z",
+        "cloud_provider": "aws",
+        "user_id": "dev_bob",
+        "event_type": "login",
+        "event_name": "ConsoleLogin",
+        "ip_address": "192.168.10.22",
+        "location": "Unknown",
+        "failed_attempts": 1,
+        "resource": "cloud_console",
+        "request_frequency": 2
+      }
+    },
+    {
+      "scenario_id": "SCEN-03",
+      "notes": "OCI object storage read from US, 0 failures, low frequency",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-03",
+        "timestamp": "2026-12-01T09:10:00Z",
+        "cloud_provider": "oci",
+        "user_id": "oci_operator",
+        "event_type": "resource_access",
+        "event_name": "com.oraclecloud.objectstorage.getobject",
+        "ip_address": "130.35.10.22",
+        "location": "US",
+        "failed_attempts": 0,
+        "resource": "oci_object_store",
+        "request_frequency": 2
+      }
+    },
+    {
+      "scenario_id": "SCEN-04",
+      "notes": "Borderline: normal user with 3 failed login attempts from normal location US",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-04",
+        "timestamp": "2026-12-01T09:15:00Z",
+        "cloud_provider": "aws",
+        "user_id": "analyst_carol",
+        "event_type": "login",
+        "event_name": "ConsoleLogin",
+        "ip_address": "52.66.12.15",
+        "location": "US",
+        "failed_attempts": 3,
+        "resource": "cloud_console",
+        "request_frequency": 4
+      }
+    },
+    {
+      "scenario_id": "SCEN-05",
+      "notes": "Borderline: 4 failed logins from Unknown location, moderate frequency",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-05",
+        "timestamp": "2026-12-01T09:20:00Z",
+        "cloud_provider": "azure",
+        "user_id": "user_dan",
+        "event_type": "login",
+        "event_name": "SignIn",
+        "ip_address": "20.40.160.30",
+        "location": "Unknown",
+        "failed_attempts": 4,
+        "resource": "azure_portal",
+        "request_frequency": 5
+      }
+    },
+    {
+      "scenario_id": "SCEN-06",
+      "notes": "Borderline: legitimate-looking service account reading sensitive resource at low frequency (3/min) from US",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-06",
+        "timestamp": "2026-12-01T09:25:00Z",
+        "cloud_provider": "azure",
+        "user_id": "azure_devops_sp",
+        "event_type": "resource_access",
+        "event_name": "Microsoft.KeyVault/vaults/secrets/read",
+        "ip_address": "20.198.118.5",
+        "location": "US",
+        "failed_attempts": 0,
+        "resource": "azure_keyvault",
+        "request_frequency": 3
+      }
+    },
+    {
+      "scenario_id": "SCEN-07",
+      "notes": "Borderline: moderate API burst (11/min) on non-sensitive resource from normal location DE",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-07",
+        "timestamp": "2026-12-01T09:30:00Z",
+        "cloud_provider": "gcp",
+        "user_id": "ci_runner",
+        "event_type": "api_call",
+        "event_name": "compute.instances.list",
+        "ip_address": "34.100.45.12",
+        "location": "DE",
+        "failed_attempts": 0,
+        "resource": "lambda_logging",
+        "request_frequency": 11
+      }
+    },
+    {
+      "scenario_id": "SCEN-08",
+      "notes": "Borderline: non-sensitive resource access from unusual location CN at low frequency",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-08",
+        "timestamp": "2026-12-01T09:35:00Z",
+        "cloud_provider": "aws",
+        "user_id": "traveling_eng",
+        "event_type": "resource_access",
+        "event_name": "GetObject",
+        "ip_address": "203.0.113.14",
+        "location": "CN",
+        "failed_attempts": 0,
+        "resource": "ec2_dashboard",
+        "request_frequency": 2
+      }
+    },
+    {
+      "scenario_id": "SCEN-09",
+      "notes": "Moderate brute force: 6 failed logins from US",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-09",
+        "timestamp": "2026-12-01T09:40:00Z",
+        "cloud_provider": "aws",
+        "user_id": "user_012",
+        "event_type": "login",
+        "event_name": "ConsoleLogin",
+        "ip_address": "198.51.100.77",
+        "location": "US",
+        "failed_attempts": 6,
+        "resource": "cloud_console",
+        "request_frequency": 8
+      }
+    },
+    {
+      "scenario_id": "SCEN-10",
+      "notes": "Moderate brute force: 5 failed logins from Unknown location",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-10",
+        "timestamp": "2026-12-01T09:45:00Z",
+        "cloud_provider": "gcp",
+        "user_id": "ops_user",
+        "event_type": "login",
+        "event_name": "google.login.LoginService.loginFailure",
+        "ip_address": "35.200.110.88",
+        "location": "Unknown",
+        "failed_attempts": 5,
+        "resource": "gcp_console",
+        "request_frequency": 7
+      }
+    },
+    {
+      "scenario_id": "SCEN-11",
+      "notes": "Sensitive resource access at moderate velocity (12/min) from Unknown location",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-11",
+        "timestamp": "2026-12-01T09:50:00Z",
+        "cloud_provider": "aws",
+        "user_id": "contractor_01",
+        "event_type": "resource_access",
+        "event_name": "GetObject",
+        "ip_address": "198.51.100.90",
+        "location": "Unknown",
+        "failed_attempts": 0,
+        "resource": "s3_bucket_finance",
+        "request_frequency": 12
+      }
+    },
+    {
+      "scenario_id": "SCEN-12",
+      "notes": "Sensitive API call (KMS decrypt) at high frequency (35/min) from normal location US",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-12",
+        "timestamp": "2026-12-01T09:55:00Z",
+        "cloud_provider": "gcp",
+        "user_id": "api_crawler",
+        "event_type": "api_call",
+        "event_name": "cloudkms.CryptoKeyVersions.decrypt",
+        "ip_address": "192.0.2.140",
+        "location": "US",
+        "failed_attempts": 0,
+        "resource": "gcp_kms",
+        "request_frequency": 35
+      }
+    },
+    {
+      "scenario_id": "SCEN-13",
+      "notes": "Brute force from unusual location RU with 9 failed attempts",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-13",
+        "timestamp": "2026-12-01T10:00:00Z",
+        "cloud_provider": "aws",
+        "user_id": "sec_intruder",
+        "event_type": "login",
+        "event_name": "ConsoleLogin",
+        "ip_address": "198.51.100.42",
+        "location": "RU",
+        "failed_attempts": 9,
+        "resource": "ec2_admin_portal",
+        "request_frequency": 15
+      }
+    },
+    {
+      "scenario_id": "SCEN-14",
+      "notes": "Azure KeyVault access from unusual location CN with moderate-high frequency",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-14",
+        "timestamp": "2026-12-01T10:05:00Z",
+        "cloud_provider": "azure",
+        "user_id": "suspicious_actor",
+        "event_type": "resource_access",
+        "event_name": "Microsoft.KeyVault/vaults/secrets/read",
+        "ip_address": "203.0.113.88",
+        "location": "CN",
+        "failed_attempts": 0,
+        "resource": "azure_keyvault",
+        "request_frequency": 12
+      }
+    },
+    {
+      "scenario_id": "SCEN-15",
+      "notes": "OCI Vault secret enumeration burst (28/min) from unusual location KP",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-15",
+        "timestamp": "2026-12-01T10:10:00Z",
+        "cloud_provider": "oci",
+        "user_id": "attacker_004",
+        "event_type": "api_call",
+        "event_name": "com.oraclecloud.vault.getsecret",
+        "ip_address": "140.238.100.44",
+        "location": "KP",
+        "failed_attempts": 0,
+        "resource": "oci_vault",
+        "request_frequency": 28
+      }
+    },
+    {
+      "scenario_id": "SCEN-16",
+      "notes": "High-volume brute force (14 failed attempts) from IR targeting IAM admin",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-16",
+        "timestamp": "2026-12-01T10:15:00Z",
+        "cloud_provider": "aws",
+        "user_id": "admin_root",
+        "event_type": "login",
+        "event_name": "ConsoleLogin",
+        "ip_address": "203.0.113.200",
+        "location": "IR",
+        "failed_attempts": 14,
+        "resource": "iam_policy_manager",
+        "request_frequency": 18
+      }
+    },
+    {
+      "scenario_id": "SCEN-17",
+      "notes": "IAM policy modification burst (40/min) from CN",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-17",
+        "timestamp": "2026-12-01T10:20:00Z",
+        "cloud_provider": "aws",
+        "user_id": "attacker_001",
+        "event_type": "api_call",
+        "event_name": "AttachRolePolicy",
+        "ip_address": "198.51.100.123",
+        "location": "CN",
+        "failed_attempts": 0,
+        "resource": "iam_policy_manager",
+        "request_frequency": 40
+      }
+    },
+    {
+      "scenario_id": "SCEN-18",
+      "notes": "Borderline: high request frequency (22/min) on non-sensitive resource from US",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-18",
+        "timestamp": "2026-12-01T10:25:00Z",
+        "cloud_provider": "aws",
+        "user_id": "batch_worker",
+        "event_type": "api_call",
+        "event_name": "DescribeInstances",
+        "ip_address": "54.239.28.99",
+        "location": "US",
+        "failed_attempts": 0,
+        "resource": "dynamodb_cache",
+        "request_frequency": 22
+      }
+    },
+    {
+      "scenario_id": "SCEN-19",
+      "notes": "Borderline: 8 failed logins from IN (known normal) against cloud_console",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-19",
+        "timestamp": "2026-12-01T10:30:00Z",
+        "cloud_provider": "aws",
+        "user_id": "user_044",
+        "event_type": "login",
+        "event_name": "ConsoleLogin",
+        "ip_address": "13.232.10.45",
+        "location": "IN",
+        "failed_attempts": 8,
+        "resource": "cloud_console",
+        "request_frequency": 9
+      }
+    },
+    {
+      "scenario_id": "SCEN-20",
+      "notes": "Borderline: sensitive resource access (azure_blob_finance) from UK at 16 req/min",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-20",
+        "timestamp": "2026-12-01T10:35:00Z",
+        "cloud_provider": "azure",
+        "user_id": "analytics_worker",
+        "event_type": "resource_access",
+        "event_name": "Microsoft.Storage/storageAccounts/blobServices/read",
+        "ip_address": "51.144.100.12",
+        "location": "UK",
+        "failed_attempts": 0,
+        "resource": "azure_blob_finance",
+        "request_frequency": 16
+      }
+    },
+    {
+      "scenario_id": "SCEN-21",
+      "notes": "GCP IAM privilege escalation attempt from SY with 2 failed attempts and 25 req/min",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-21",
+        "timestamp": "2026-12-01T10:40:00Z",
+        "cloud_provider": "gcp",
+        "user_id": "attacker_007",
+        "event_type": "api_call",
+        "event_name": "SetIamPolicy",
+        "ip_address": "192.0.2.210",
+        "location": "SY",
+        "failed_attempts": 2,
+        "resource": "gcp_iam",
+        "request_frequency": 25
+      }
+    },
+    {
+      "scenario_id": "SCEN-22",
+      "notes": "Low-and-slow sensitive access: 1 req/min on s3_bucket_finance from CN",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-22",
+        "timestamp": "2026-12-01T10:45:00Z",
+        "cloud_provider": "aws",
+        "user_id": "user_019",
+        "event_type": "resource_access",
+        "event_name": "GetObject",
+        "ip_address": "203.0.113.55",
+        "location": "CN",
+        "failed_attempts": 0,
+        "resource": "s3_bucket_finance",
+        "request_frequency": 1
+      }
+    },
+    {
+      "scenario_id": "SCEN-23",
+      "notes": "OCI compute admin login with 11 failed attempts from RU",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-23",
+        "timestamp": "2026-12-01T10:50:00Z",
+        "cloud_provider": "oci",
+        "user_id": "oracle_cloud_admin",
+        "event_type": "login",
+        "event_name": "com.oraclecloud.identity.signin",
+        "ip_address": "138.1.20.8",
+        "location": "RU",
+        "failed_attempts": 11,
+        "resource": "oci_compute_admin",
+        "request_frequency": 14
+      }
+    },
+    {
+      "scenario_id": "SCEN-24",
+      "notes": "Routine GCP Cloud Storage read from FR, 0 failures, 1 req/min",
+      "expected_severity": "TO_BE_LABELLED_BY_TEAM",
+      "team_reason": "",
+      "event": {
+        "event_id": "EVT-SCEN-24",
+        "timestamp": "2026-12-01T10:55:00Z",
+        "cloud_provider": "gcp",
+        "user_id": "sec_operator_gcp",
+        "event_type": "resource_access",
+        "event_name": "storage.objects.get",
+        "ip_address": "34.68.200.19",
+        "location": "FR",
+        "failed_attempts": 0,
+        "resource": "gcp_cloud_storage",
+        "request_frequency": 1
+      }
+    }
+  ]
+}
