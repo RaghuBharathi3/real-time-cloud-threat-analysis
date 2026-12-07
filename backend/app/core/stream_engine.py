@@ -292,8 +292,10 @@ class StreamEngine:
             self.log_activity("COLLECTION", f"Ingested {raw_event.get('event_id', 'EVT')} from {prov.upper()}", "INFO", raw_event.get('event_id'))
 
         # Module 1: Validation
+        t_val0 = time.time()
         try:
             val = validate_security_event(raw_event)
+            validation_ms = round((time.time() - t_val0) * 1000, 2)
             with self._lock:
                 self.pipeline_stages["validation"]["status"] = "RUNNING"
                 self.pipeline_stages["validation"]["last_activity"] = now_str
@@ -306,8 +308,10 @@ class StreamEngine:
             raise e
 
         # Module 2: Feature Engineering
+        t_prep0 = time.time()
         try:
             feat = preprocess_event(val.model_dump())
+            preprocessing_ms = round((time.time() - t_prep0) * 1000, 2)
             with self._lock:
                 self.pipeline_stages["preprocessing"]["status"] = "RUNNING"
                 self.pipeline_stages["preprocessing"]["last_activity"] = now_str
@@ -319,9 +323,11 @@ class StreamEngine:
                 self.log_activity("PREPROCESSING", f"Feature error on {val.event_id}: {str(e)}", "ERROR", val.event_id)
             raise e
 
-        # Module 3: ML Threat Detection & Risk Engine
+        # Module 3: ML Threat Detection & Module 6 Risk Engine
+        t_ml0 = time.time()
         try:
             threat_res = predict_threat(feat, resource_name=val.resource)
+            ml_ms = round((time.time() - t_ml0) * 1000, 2)
             threat_status = threat_res["threat_status"]
             threat_type = threat_res["threat_type"]
             conf = threat_res["confidence"]
@@ -330,6 +336,7 @@ class StreamEngine:
             score_breakdown: Dict[str, int] = {}
             recommendations_list: List[Dict[str, Any]] = []
 
+            t_m60 = time.time()
             if threat_status == "Suspicious":
                 suspicious_ev = SuspiciousEvent(
                     event_id=val.event_id,
@@ -353,6 +360,7 @@ class StreamEngine:
                 sev = m6_assessment.severity
                 score_breakdown = dict(m6_assessment.score_breakdown)
                 recommendations_list = [r.model_dump() for r in m6_assessment.recommendations]
+            m6_ms = round((time.time() - t_m60) * 1000, 2)
 
             with self._lock:
                 self.pipeline_stages["ml_classification"]["status"] = "RUNNING"
@@ -374,6 +382,7 @@ class StreamEngine:
             raise e
 
         # Database Storage (Idempotent)
+        t_db0 = time.time()
         try:
             db = SessionLocal()
             existing = db.query(SecurityAlert).filter(SecurityAlert.event_id == val.event_id).first()
@@ -427,6 +436,7 @@ class StreamEngine:
                 self.pipeline_stages["database"]["status"] = "ERROR"
                 self.pipeline_stages["database"]["details"] = f"DB insert error: {str(e)}"
                 self.log_activity("DATABASE", f"DB insert error on {val.event_id}: {str(e)}", "ERROR", val.event_id)
+        db_ms = round((time.time() - t_db0) * 1000, 2)
 
         # Update Session Metrics
         with self._lock:
@@ -480,7 +490,14 @@ class StreamEngine:
                 "score_breakdown": score_breakdown,
                 "recommendations": recommendations_list,
                 "source_mode": source_mode,
-                "latency_ms": round((time.time() - start_t) * 1000, 1)
+                "latency_ms": round((time.time() - start_t) * 1000, 1),
+                "stage_latencies_ms": {
+                    "validation_ms": validation_ms,
+                    "preprocessing_ms": preprocessing_ms,
+                    "ml_ms": ml_ms,
+                    "m6_ms": m6_ms,
+                    "db_ms": db_ms,
+                },
             }
 
             self.last_event = alert_dict

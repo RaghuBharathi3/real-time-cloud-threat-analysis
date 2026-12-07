@@ -497,17 +497,21 @@ def get_or_run_alert_analysis(
     db.commit()
 
     # Step 1: Retrieve context (RAG failure must not abort alert or fallback)
+    t_rag0 = time.time()
     try:
         context = retrieve_context(event)
     except Exception as exc:
         logger.warning("RAG retrieval failed for %s: %s", event.event_id, exc)
         context = RetrievedContext(query=event.threat_type, chunks=[])
+    rag_ms = round((time.time() - t_rag0) * 1000, 2)
 
     # Step 2: Run LLM with fallback
+    t_llm0 = time.time()
     try:
         analysis, status, model_used, err = analyze_with_fallback(
             event, context, provider=provider, compliance=compliance
         )
+        llm_ms = round((time.time() - t_llm0) * 1000, 2)
         row.status = status
         row.model = model_used
         row.prompt_version = PROMPT_VERSION
@@ -517,6 +521,7 @@ def get_or_run_alert_analysis(
         row.updated_at = datetime.now(timezone.utc)
         db.commit()
     except Exception as exc:
+        llm_ms = round((time.time() - t_llm0) * 1000, 2)
         row.status = "failed"
         row.last_error = str(exc)
         row.model = primary_model
@@ -530,6 +535,7 @@ def get_or_run_alert_analysis(
             "last_error": str(exc),
             "analysis": fb.model_dump(),
             "cached": False,
+            "stage_latencies_ms": {"rag_ms": rag_ms, "llm_ms": llm_ms},
         }
 
     return {
@@ -542,4 +548,5 @@ def get_or_run_alert_analysis(
         "last_error": row.last_error,
         "analysis": json.loads(row.analysis_json),
         "cached": False,
+        "stage_latencies_ms": {"rag_ms": rag_ms, "llm_ms": llm_ms},
     }

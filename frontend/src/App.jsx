@@ -118,6 +118,33 @@ export default function App() {
   // UI Feedback / Notification
   const [toast, setToast] = useState(null);
   const [decisionReasons, setDecisionReasons] = useState({});
+  const [analysisByAlert, setAnalysisByAlert] = useState({});
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+  const fetchAlertAnalysis = useCallback(async (alertId, retry = false) => {
+    if (!alertId) return;
+    setIsAnalyzing(true);
+    try {
+      const url = retry
+        ? `${API_BASE}/api/v1/alerts/${encodeURIComponent(alertId)}/analysis/retry`
+        : `${API_BASE}/api/v1/alerts/${encodeURIComponent(alertId)}/analysis`;
+      const res = await fetch(url, {
+        method: retry ? 'POST' : 'GET',
+        headers: { 'X-User-ID': activeUser.user_id },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAnalysisByAlert(prev => ({ ...prev, [alertId]: data }));
+      } else {
+        const err = await res.json();
+        showToast(err.detail || 'Failed to load AI analysis.', 'error');
+      }
+    } catch {
+      showToast('Network error fetching AI analysis.', 'error');
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }, [activeUser.user_id]);
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
@@ -1453,6 +1480,15 @@ export default function App() {
                           Risk & Playbooks
                         </button>
                         <button 
+                          className={`tab-btn ${inspectorTab === 'analysis' ? 'active' : ''}`}
+                          onClick={() => {
+                            setInspectorTab('analysis');
+                            fetchAlertAnalysis(selectedAlert.event_id, false);
+                          }}
+                        >
+                          AI Analysis
+                        </button>
+                        <button 
                           className={`tab-btn ${inspectorTab === 'json' ? 'active' : ''}`}
                           onClick={() => setInspectorTab('json')}
                         >
@@ -1689,7 +1725,106 @@ export default function App() {
                         </div>
                       )}
 
-                      {/* Tab 4: Raw JSON */}
+                      {/* Tab 4: AI Analysis (Modules 4 & 5) */}
+                      {inspectorTab === 'analysis' && (() => {
+                        const anRes = analysisByAlert[selectedAlert.event_id];
+                        const an = anRes?.analysis;
+                        const statusVal = anRes?.status || selectedAlert.analysis_status || 'pending';
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11.5px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-app)', padding: '6px 8px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
+                              <div>
+                                <span style={{ color: 'var(--text-dim)', fontSize: '10px', fontWeight: '700' }}>ANALYSIS STATUS: </span>
+                                <span className={`badge ${
+                                  statusVal === 'completed' ? 'badge-low' :
+                                  statusVal === 'fallback' ? 'badge-med' :
+                                  statusVal === 'failed' ? 'badge-crit' : 'badge-info'
+                                }`} style={{ fontSize: '9.5px', textTransform: 'uppercase' }}>
+                                  {statusVal}
+                                </span>
+                                {anRes?.model && (
+                                  <span style={{ marginLeft: '6px', color: 'var(--text-muted)', fontSize: '10.5px' }}>
+                                    ({anRes.model}{anRes.cached ? ', cached' : ''})
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ display: 'flex', gap: '4px' }}>
+                                {(statusVal === 'failed' || statusVal === 'fallback') && activeUser.role !== 'USER' && (
+                                  <button
+                                    className="btn-secondary"
+                                    style={{ fontSize: '10px', padding: '3px 8px' }}
+                                    disabled={isAnalyzing}
+                                    onClick={() => fetchAlertAnalysis(selectedAlert.event_id, true)}
+                                  >
+                                    {isAnalyzing ? 'Retrying...' : 'Retry Analysis'}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {isAnalyzing && !an && (
+                              <div style={{ color: 'var(--text-muted)' }}>Running RAG + contextual analysis...</div>
+                            )}
+
+                            {statusVal === 'not_required' && !an && (
+                              <div style={{ color: 'var(--text-muted)', padding: '6px 8px', backgroundColor: 'var(--bg-app)', borderRadius: '4px' }}>
+                                AI contextual analysis is only triggered for HIGH and CRITICAL alerts.
+                              </div>
+                            )}
+
+                            {an && (
+                              <>
+                                <div style={{ backgroundColor: 'var(--bg-app)', padding: '6px 8px', borderRadius: '4px' }}>
+                                  <div style={{ fontWeight: '600', color: 'var(--text-main)' }}>{an.incident_summary}</div>
+                                  <div style={{ color: 'var(--text-muted)', marginTop: '4px' }}>{an.explanation}</div>
+                                </div>
+
+                                {an.facts_from_event?.length > 0 && (
+                                  <div>
+                                    <div style={{ fontWeight: '600', color: 'var(--text-main)', marginBottom: '2px' }}>Observed Event Facts:</div>
+                                    <ul style={{ paddingLeft: '16px', color: 'var(--text-muted)', margin: 0 }}>
+                                      {an.facts_from_event.map((f, idx) => <li key={idx}>{f}</li>)}
+                                    </ul>
+                                  </div>
+                                )}
+
+                                {an.source_claims?.length > 0 && (
+                                  <div>
+                                    <div style={{ fontWeight: '600', color: 'var(--text-main)', marginBottom: '2px' }}>Retrieved Source Claims:</div>
+                                    <ul style={{ paddingLeft: '16px', color: 'var(--text-muted)', margin: 0 }}>
+                                      {an.source_claims.map((sc, idx) => (
+                                        <li key={idx}>
+                                          {sc.claim} <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-dim)' }}>[{sc.chunk_id}]</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
+
+                                {an.hypotheses?.length > 0 && (
+                                  <div>
+                                    <div style={{ fontWeight: '600', color: 'var(--text-main)', marginBottom: '2px' }}>Hypotheses (Unconfirmed):</div>
+                                    <ul style={{ paddingLeft: '16px', color: 'var(--text-muted)', margin: 0 }}>
+                                      {an.hypotheses.map((h, idx) => <li key={idx}>{h}</li>)}
+                                    </ul>
+                                  </div>
+                                )}
+
+                                {an.limitations?.length > 0 && (
+                                  <div>
+                                    <div style={{ fontWeight: '600', color: 'var(--text-main)', marginBottom: '2px' }}>Limitations:</div>
+                                    <ul style={{ paddingLeft: '16px', color: 'var(--text-muted)', margin: 0 }}>
+                                      {an.limitations.map((lim, idx) => <li key={idx}>{lim}</li>)}
+                                    </ul>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Tab 5: Raw JSON */}
                       {inspectorTab === 'json' && (
                         <div style={{ position: 'relative' }}>
                           <button 

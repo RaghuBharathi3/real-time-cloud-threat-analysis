@@ -18,11 +18,14 @@ from .db import (
     AuditLog,
     AlertRiskAssessment,
     AnalystDecisionRecord,
+    AlertAnalysis,
     log_audit_event,
 )
 from .modules.module1_event_collection import validate_security_event, SecurityEvent
 from .modules.module2_preprocessing import preprocess_event
 from .modules.module3_threat_detection import predict_threat, train_threat_model, get_loaded_metrics
+from .modules.module5_llm_analysis import get_or_run_alert_analysis
+from .schemas import SuspiciousEvent
 from .adapters import get_adapter, get_all_adapters, get_multi_cloud_status
 from .core import check_rate_limit, stream_engine
 
@@ -430,9 +433,12 @@ def get_alerts(limit: int = 50, db: Session = Depends(get_db)):
     event_ids = [r.event_id for r in records]
     assessments_by_id = {}
     decisions_by_id: Dict[str, List[Dict[str, Any]]] = {}
+    analyses_by_id: Dict[str, AlertAnalysis] = {}
     if event_ids:
         for a in db.query(AlertRiskAssessment).filter(AlertRiskAssessment.alert_id.in_(event_ids)).all():
             assessments_by_id[a.alert_id] = a
+        for an in db.query(AlertAnalysis).filter(AlertAnalysis.alert_id.in_(event_ids)).all():
+            analyses_by_id[an.alert_id] = an
         for d in (
             db.query(AnalystDecisionRecord)
             .filter(AnalystDecisionRecord.alert_id.in_(event_ids))
@@ -492,6 +498,11 @@ def get_alerts(limit: int = 50, db: Session = Depends(get_db)):
             "score_breakdown": breakdown,
             "recommendations": recs,
             "decisions": decisions_by_id.get(r.event_id, []),
+            "analysis_status": (
+                analyses_by_id[r.event_id].status
+                if r.event_id in analyses_by_id
+                else ("pending" if (r.severity or "LOW") in ("HIGH", "CRITICAL") else "not_required")
+            ),
             "reasons": reasons_list,
             "compliance": comp_data,
             "source_mode": getattr(r, "source_mode", "DEMO") or "DEMO"
@@ -595,6 +606,88 @@ def record_analyst_decision(
         "timestamp": now_dt.isoformat(),
         "note": f"{payload.decision.capitalize()}: no action was executed.",
     }
+
+def _build_suspicious_from_db_alert(alert: SecurityAlert) -> SuspiciousEvent:
+    raw_dict = {
+        "event_id": alert.event_id,
+        "timestamp": alert.timestamp,
+        "cloud_provider": alert.cloud_provider or "aws",
+        "user_id": alert.user_id,
+        "event_type": alert.event_type,
+        "event_name": getattr(alert, "event_name", None),
+        "ip_address": alert.ip_address,
+        "location": alert.location or "Unknown",
+        "failed_attempts": alert.failed_attempts or 0,
+        "resource": alert.resource,
+        "request_frequency": alert.request_frequency or 1,
+    }
+    features = preprocess_event(raw_dict)
+    try:
+        reasons_list = json.loads(alert.reasons) if alert.reasons else []
+    except Exception:
+        reasons_list = [alert.reasons] if alert.reasons else []
+    model_label = "brute_force" if "brute" in (alert.threat_type or "").lower() else (
+        "unauthorized_access" if alert.threat_status == "Suspicious" else "normal"
+    )
+    return SuspiciousEvent(
+        event_id=alert.event_id,
+        timestamp=alert.timestamp,
+        cloud_provider=alert.cloud_provider or "aws",
+        event_type=alert.event_type,
+        event_name=getattr(alert, "event_name", None),
+        user_id=alert.user_id,
+        resource=alert.resource,
+        ip_address=alert.ip_address,
+        location=alert.location or "Unknown",
+        location_status=features.get("location_status", "unknown"),
+        features=features,
+        threat_type=alert.threat_type or "Unknown",
+        model_label=model_label,
+        confidence=float(alert.confidence or 0.0),
+        reason=reasons_list,
+    )
+
+@app.get("/api/v1/alerts/{alert_id}/analysis", dependencies=[Depends(check_rate_limit("general"))])
+def get_alert_analysis(
+    alert_id: str,
+    user: UserProfile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    alert = db.query(SecurityAlert).filter(SecurityAlert.event_id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail=f"Alert '{alert_id}' not found.")
+
+    try:
+        comp_data = json.loads(alert.compliance_recommendations) if alert.compliance_recommendations else {}
+    except Exception:
+        comp_data = {}
+
+    suspicious = _build_suspicious_from_db_alert(alert)
+    sev = alert.severity or "LOW"
+    if alert.threat_status != "Suspicious":
+        sev = "LOW"
+    return get_or_run_alert_analysis(db, suspicious, severity=sev, compliance=comp_data)
+
+@app.post("/api/v1/alerts/{alert_id}/analysis/retry", dependencies=[Depends(check_rate_limit("admin"))])
+def retry_alert_analysis(
+    alert_id: str,
+    user: UserProfile = Depends(require_analyst_or_admin),
+    db: Session = Depends(get_db),
+):
+    alert = db.query(SecurityAlert).filter(SecurityAlert.event_id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail=f"Alert '{alert_id}' not found.")
+
+    try:
+        comp_data = json.loads(alert.compliance_recommendations) if alert.compliance_recommendations else {}
+    except Exception:
+        comp_data = {}
+
+    suspicious = _build_suspicious_from_db_alert(alert)
+    sev = alert.severity or "LOW"
+    if alert.threat_status != "Suspicious":
+        sev = "LOW"
+    return get_or_run_alert_analysis(db, suspicious, severity=sev, compliance=comp_data, force_refresh=True)
 
 # --- Model Metrics & Retraining ---
 
