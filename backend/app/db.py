@@ -98,6 +98,20 @@ class AnalystDecisionRecord(Base):
     is_active = Column(Integer, default=1, index=True)
     timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
+class AlertAnalysis(Base):
+    __tablename__ = "alert_analysis"
+
+    alert_id = Column(String, primary_key=True, index=True)
+    status = Column(String, default="pending", index=True)  # not_required, pending, in_progress, completed, fallback, failed
+    attempts = Column(Integer, default=0)
+    last_error = Column(Text, nullable=True)
+    model = Column(String, nullable=True)
+    prompt_version = Column(String, nullable=True)
+    kb_version = Column(String, nullable=True)
+    analysis_json = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
 def migrate_db():
     """
     Ensures missing columns exist in SQLite database.
@@ -123,9 +137,26 @@ def migrate_db():
             except Exception as e:
                 print(f"Migration notice: {e}")
 
+def reset_stuck_analyses():
+    """At startup, reset any alert_analysis rows stuck in 'in_progress' back to 'pending'."""
+    db = SessionLocal()
+    try:
+        stuck = db.query(AlertAnalysis).filter(AlertAnalysis.status == "in_progress").all()
+        for row in stuck:
+            row.status = "pending"
+            row.updated_at = datetime.now(timezone.utc)
+        if stuck:
+            db.commit()
+    except Exception as e:
+        db.rollback()
+        print(f"Error resetting stuck analyses: {e}")
+    finally:
+        db.close()
+
 def init_db():
     Base.metadata.create_all(bind=engine)
     migrate_db()
+    reset_stuck_analyses()
     
     # Initialize default users
     db = SessionLocal()

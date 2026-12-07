@@ -17,7 +17,8 @@ HIGHLY_SENSITIVE_VARS = [
     "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
     "AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_CLIENT_SECRET",
     "GOOGLE_APPLICATION_CREDENTIALS",
-    "OCI_TENANCY_OCID", "OCI_USER_OCID", "OCI_FINGERPRINT", "OCI_PRIVATE_KEY_PATH"
+    "OCI_TENANCY_OCID", "OCI_USER_OCID", "OCI_FINGERPRINT", "OCI_PRIVATE_KEY_PATH",
+    "GROQ_API_KEY",
 ]
 
 _RAW_SETTINGS = {
@@ -60,6 +61,9 @@ _RAW_SETTINGS = {
     
     # Telemetry Polling & Collection Window
     "COLLECTION_LOOKBACK_MINUTES": int(os.getenv("COLLECTION_LOOKBACK_MINUTES", "60")),
+
+    # Module 5 LLM (Groq)
+    "GROQ_API_KEY": os.getenv("GROQ_API_KEY"),
 }
 
 # --- MODULE 6 DETERMINISTIC RISK CONFIG ---
@@ -87,6 +91,19 @@ KB_PATH = os.getenv(
     "KB_PATH",
     os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data", "kb", "threat_intel_kb.json"),
 )
+
+# --- MODULE 5 LLM CONFIG ---
+LLM_MODELS = [
+    m.strip()
+    for m in os.getenv("LLM_MODELS", "llama-3.3-70b-versatile,llama-3.1-8b-instant,qwen/qwen3-32b").split(",")
+    if m.strip()
+]
+LLM_RPM_LIMIT = int(os.getenv("LLM_RPM_LIMIT", "25"))
+LLM_TPM_LIMIT = int(os.getenv("LLM_TPM_LIMIT", "12000"))
+LLM_MAX_COMPLETION_TOKENS = int(os.getenv("LLM_MAX_COMPLETION_TOKENS", "500"))
+LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "20"))
+LLM_RETRY_LIMIT = int(os.getenv("LLM_RETRY_LIMIT", "3"))
+PROMPT_VERSION = os.getenv("PROMPT_VERSION", "1.0.0")
 
 def get_cloud_credentials_summary() -> dict:
     gcp_creds_path = _RAW_SETTINGS.get("GOOGLE_APPLICATION_CREDENTIALS")
