@@ -1,6 +1,7 @@
 import os
 import json
-from typing import List, Optional, Dict, Any
+import uuid
+from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime, timezone
 from fastapi import FastAPI, Depends, HTTPException, Header, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,7 +9,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .db import init_db, SessionLocal, SecurityAlert, UserProfile, BillingOrder, AuditLog, log_audit_event
+from .db import (
+    init_db,
+    SessionLocal,
+    SecurityAlert,
+    UserProfile,
+    BillingOrder,
+    AuditLog,
+    AlertRiskAssessment,
+    AnalystDecisionRecord,
+    log_audit_event,
+)
 from .modules.module1_event_collection import validate_security_event, SecurityEvent
 from .modules.module2_preprocessing import preprocess_event
 from .modules.module3_threat_detection import predict_threat, train_threat_model, get_loaded_metrics
@@ -51,6 +62,14 @@ def require_admin(user: UserProfile = Depends(get_current_user)):
         raise HTTPException(
             status_code=403, 
             detail="Forbidden: Admin privilege required to perform this action."
+        )
+    return user
+
+def require_analyst_or_admin(user: UserProfile = Depends(get_current_user)):
+    if user.role not in {"ADMIN", "ANALYST"}:
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: Analyst or Admin privilege required to record decisions."
         )
     return user
 
@@ -196,6 +215,8 @@ def run_pipeline(
         },
         "risk_score": processed_alert["risk_score"],
         "severity": processed_alert["severity"],
+        "score_breakdown": processed_alert.get("score_breakdown", {}),
+        "recommendations": processed_alert.get("recommendations", []),
         "compliance": json.loads(processed_alert["compliance_recommendations"]),
         "source_mode": processed_alert["source_mode"]
     }
@@ -310,6 +331,8 @@ def trigger_demo_scenario(
         },
         "risk_score": processed_alert["risk_score"],
         "severity": processed_alert["severity"],
+        "score_breakdown": processed_alert.get("score_breakdown", {}),
+        "recommendations": processed_alert.get("recommendations", []),
         "compliance": json.loads(processed_alert["compliance_recommendations"]),
         "source_mode": "DEMO"
     }
@@ -404,6 +427,29 @@ def clear_demo_data(user: UserProfile = Depends(require_admin), db: Session = De
 @app.get("/api/v1/alerts")
 def get_alerts(limit: int = 50, db: Session = Depends(get_db)):
     records = db.query(SecurityAlert).order_by(SecurityAlert.timestamp.desc()).limit(limit).all()
+    event_ids = [r.event_id for r in records]
+    assessments_by_id = {}
+    decisions_by_id: Dict[str, List[Dict[str, Any]]] = {}
+    if event_ids:
+        for a in db.query(AlertRiskAssessment).filter(AlertRiskAssessment.alert_id.in_(event_ids)).all():
+            assessments_by_id[a.alert_id] = a
+        for d in (
+            db.query(AnalystDecisionRecord)
+            .filter(AnalystDecisionRecord.alert_id.in_(event_ids))
+            .order_by(AnalystDecisionRecord.timestamp.desc())
+            .all()
+        ):
+            decisions_by_id.setdefault(d.alert_id, []).append({
+                "decision_id": d.decision_id,
+                "alert_id": d.alert_id,
+                "recommendation_id": d.recommendation_id,
+                "decision": d.decision,
+                "reason": d.reason,
+                "analyst_id": d.analyst_id,
+                "is_active": bool(d.is_active),
+                "timestamp": d.timestamp.isoformat() if d.timestamp else None,
+            })
+
     results = []
     for r in records:
         try:
@@ -415,6 +461,16 @@ def get_alerts(limit: int = 50, db: Session = Depends(get_db)):
             comp_data = json.loads(r.compliance_recommendations) if r.compliance_recommendations else {}
         except Exception:
             comp_data = {}
+
+        assess = assessments_by_id.get(r.event_id)
+        try:
+            breakdown = json.loads(assess.score_breakdown_json) if assess and assess.score_breakdown_json else {}
+        except Exception:
+            breakdown = {}
+        try:
+            recs = json.loads(assess.recommendations_json) if assess and assess.recommendations_json else []
+        except Exception:
+            recs = []
             
         results.append({
             "event_id": r.event_id,
@@ -433,11 +489,112 @@ def get_alerts(limit: int = 50, db: Session = Depends(get_db)):
             "confidence": r.confidence,
             "risk_score": r.risk_score if r.risk_score is not None else 10,
             "severity": r.severity or "LOW",
+            "score_breakdown": breakdown,
+            "recommendations": recs,
+            "decisions": decisions_by_id.get(r.event_id, []),
             "reasons": reasons_list,
             "compliance": comp_data,
             "source_mode": getattr(r, "source_mode", "DEMO") or "DEMO"
         })
     return results
+
+class DecisionRequest(BaseModel):
+    recommendation_id: str = Field(..., min_length=1)
+    decision: Literal["approved", "rejected"]
+    reason: str = Field(..., min_length=1)
+    change_decision: bool = False
+
+@app.post("/api/v1/alerts/{alert_id}/decision", dependencies=[Depends(check_rate_limit("admin"))])
+def record_analyst_decision(
+    alert_id: str,
+    payload: DecisionRequest,
+    user: UserProfile = Depends(require_analyst_or_admin),
+    db: Session = Depends(get_db),
+):
+    alert = db.query(SecurityAlert).filter(SecurityAlert.event_id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail=f"Alert '{alert_id}' not found.")
+
+    if alert.threat_status != "Suspicious":
+        raise HTTPException(status_code=400, detail="Alert is not suspicious; recommendations are not eligible for decisions.")
+
+    assess = db.query(AlertRiskAssessment).filter(AlertRiskAssessment.alert_id == alert_id).first()
+    if not assess:
+        raise HTTPException(status_code=400, detail="No Module 6 risk assessment or recommendations found for this alert.")
+
+    try:
+        recs = json.loads(assess.recommendations_json) if assess.recommendations_json else []
+    except Exception:
+        recs = []
+
+    matching_rec = next((r for r in recs if r.get("id") == payload.recommendation_id), None)
+    if not matching_rec:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Recommendation '{payload.recommendation_id}' does not belong to alert '{alert_id}'."
+        )
+
+    reason_clean = payload.reason.strip()
+    if not reason_clean:
+        raise HTTPException(status_code=400, detail="A non-empty reason is required to record a decision.")
+
+    active_existing = (
+        db.query(AnalystDecisionRecord)
+        .filter(
+            AnalystDecisionRecord.alert_id == alert_id,
+            AnalystDecisionRecord.recommendation_id == payload.recommendation_id,
+            AnalystDecisionRecord.is_active == 1,
+        )
+        .first()
+    )
+
+    if active_existing:
+        if not payload.change_decision:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Decision already recorded for '{payload.recommendation_id}' ({active_existing.decision}). Set change_decision=true to update."
+            )
+        if active_existing.decision == payload.decision:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Recommendation '{payload.recommendation_id}' is already '{payload.decision}'."
+            )
+        active_existing.is_active = 0
+
+    now_dt = datetime.now(timezone.utc)
+    decision_id = f"DEC-{uuid.uuid4().hex[:10].upper()}"
+    record = AnalystDecisionRecord(
+        decision_id=decision_id,
+        alert_id=alert_id,
+        recommendation_id=payload.recommendation_id,
+        decision=payload.decision,
+        reason=reason_clean,
+        analyst_id=user.user_id,
+        is_active=1,
+        timestamp=now_dt,
+    )
+    db.add(record)
+    db.commit()
+
+    log_audit_event(
+        actor=user.username,
+        action="ANALYST_DECISION",
+        details=(
+            f"Recorded '{payload.decision}' on alert {alert_id} recommendation {payload.recommendation_id} "
+            f"(reason: {reason_clean}). No action executed."
+        ),
+    )
+
+    return {
+        "decision_id": decision_id,
+        "alert_id": alert_id,
+        "recommendation_id": payload.recommendation_id,
+        "decision": payload.decision,
+        "reason": reason_clean,
+        "analyst_id": user.user_id,
+        "timestamp": now_dt.isoformat(),
+        "note": f"{payload.decision.capitalize()}: no action was executed.",
+    }
 
 # --- Model Metrics & Retraining ---
 

@@ -76,6 +76,28 @@ class AuditLog(Base):
     action = Column(String, index=True)
     details = Column(Text)
 
+class AlertRiskAssessment(Base):
+    __tablename__ = "alert_risk_assessments"
+
+    alert_id = Column(String, primary_key=True, index=True)
+    risk_score = Column(Integer, nullable=False)
+    severity = Column(String, nullable=False)
+    score_breakdown_json = Column(Text, default="{}")
+    recommendations_json = Column(Text, default="[]")
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+class AnalystDecisionRecord(Base):
+    __tablename__ = "analyst_decisions"
+
+    decision_id = Column(String, primary_key=True, index=True)
+    alert_id = Column(String, index=True, nullable=False)
+    recommendation_id = Column(String, index=True, nullable=False)
+    decision = Column(String, nullable=False)
+    reason = Column(Text, nullable=False)
+    analyst_id = Column(String, nullable=False)
+    is_active = Column(Integer, default=1, index=True)
+    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+
 def migrate_db():
     """
     Ensures missing columns exist in SQLite database.

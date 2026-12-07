@@ -117,6 +117,7 @@ export default function App() {
 
   // UI Feedback / Notification
   const [toast, setToast] = useState(null);
+  const [decisionReasons, setDecisionReasons] = useState({});
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
@@ -190,6 +191,9 @@ export default function App() {
         setAlerts(data);
         if (data.length > 0 && !selectedAlert) {
           setSelectedAlert(data[0]);
+        } else if (selectedAlert) {
+          const updated = data.find(a => a.event_id === selectedAlert.event_id);
+          if (updated) setSelectedAlert(updated);
         }
       }
     } catch (err) {
@@ -370,6 +374,9 @@ export default function App() {
           confidence: result.detection_result?.confidence,
           risk_score: result.risk_score,
           severity: result.severity,
+          score_breakdown: result.score_breakdown || {},
+          recommendations: result.recommendations || [],
+          decisions: [],
           reasons: JSON.stringify(result.detection_result?.reason || []),
           compliance_recommendations: JSON.stringify(result.compliance || {}),
           source_mode: result.source_mode || 'DEMO'
@@ -1527,12 +1534,139 @@ export default function App() {
                       {/* Tab 3: Risk & Playbooks */}
                       {inspectorTab === 'compliance' && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11.5px' }}>
+                          {selectedAlert.score_breakdown && Object.keys(selectedAlert.score_breakdown).length > 0 && (
+                            <div style={{ backgroundColor: 'var(--bg-app)', padding: '6px 8px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
+                              <div style={{ fontWeight: '600', color: 'var(--text-main)', marginBottom: '4px' }}>
+                                Risk Score Breakdown ({selectedAlert.risk_score}/100 · {selectedAlert.severity})
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>
+                                {Object.entries(selectedAlert.score_breakdown).map(([k, v]) => (
+                                  <div key={k} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <span>{k.replace(/_/g, ' ')}:</span>
+                                    <strong style={{ color: 'var(--text-main)' }}>+{v}</strong>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {Array.isArray(selectedAlert.recommendations) && selectedAlert.recommendations.length > 0 && (
+                            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '8px' }}>
+                              <div style={{ fontWeight: '600', color: 'var(--text-main)', marginBottom: '4px' }}>
+                                Recommendations &amp; Analyst Approval
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                {selectedAlert.recommendations.map((rec) => {
+                                  const activeDec = (selectedAlert.decisions || []).find(
+                                    d => d.recommendation_id === rec.id && d.is_active
+                                  );
+                                  const reasonKey = `${selectedAlert.event_id}:${rec.id}`;
+                                  const reasonVal = decisionReasons[reasonKey] || '';
+                                  return (
+                                    <div key={rec.id} style={{ backgroundColor: 'var(--bg-app)', padding: '6px 8px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-dim)' }}>{rec.id}</span>
+                                        <span className={`badge ${rec.requires_approval ? 'badge-med' : 'badge-low'}`} style={{ fontSize: '9px' }}>
+                                          {rec.requires_approval ? 'Approval Required' : 'Advisory'}
+                                        </span>
+                                      </div>
+                                      <div style={{ marginTop: '3px', color: 'var(--text-main)' }}>{rec.action}</div>
+                                      {activeDec && (
+                                        <div style={{ marginTop: '4px', fontSize: '10.5px', color: activeDec.decision === 'approved' ? '#4ade80' : '#f87171' }}>
+                                          {activeDec.decision === 'approved'
+                                            ? 'Approved: no action was executed'
+                                            : 'Rejected: no action was executed'}{' '}
+                                          (Reason: {activeDec.reason})
+                                        </div>
+                                      )}
+                                      {activeUser.role !== 'USER' && (
+                                        <div style={{ marginTop: '5px', display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                          <input
+                                            type="text"
+                                            placeholder="Reason required..."
+                                            value={reasonVal}
+                                            onChange={(e) => setDecisionReasons(prev => ({ ...prev, [reasonKey]: e.target.value }))}
+                                            style={{ flex: 1, fontSize: '10.5px', padding: '3px 6px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '3px', color: 'var(--text-main)' }}
+                                          />
+                                          <button
+                                            className="btn-secondary"
+                                            style={{ fontSize: '10px', padding: '3px 7px' }}
+                                            disabled={!reasonVal.trim()}
+                                            onClick={async () => {
+                                              try {
+                                                const res = await fetch(`${API_BASE}/api/v1/alerts/${encodeURIComponent(selectedAlert.event_id)}/decision`, {
+                                                  method: 'POST',
+                                                  headers: { 'Content-Type': 'application/json', 'X-User-ID': activeUser.user_id },
+                                                  body: JSON.stringify({
+                                                    recommendation_id: rec.id,
+                                                    decision: 'approved',
+                                                    reason: reasonVal.trim(),
+                                                    change_decision: Boolean(activeDec),
+                                                  }),
+                                                });
+                                                const data = await res.json();
+                                                if (res.ok) {
+                                                  showToast(data.note || 'Approved: no action was executed.', 'success');
+                                                  setDecisionReasons(prev => ({ ...prev, [reasonKey]: '' }));
+                                                  await fetchAlerts();
+                                                } else {
+                                                  showToast(data.detail || 'Failed to record approval.', 'error');
+                                                }
+                                              } catch {
+                                                showToast('Network error recording decision.', 'error');
+                                              }
+                                            }}
+                                          >
+                                            Approve
+                                          </button>
+                                          <button
+                                            className="btn-secondary"
+                                            style={{ fontSize: '10px', padding: '3px 7px' }}
+                                            disabled={!reasonVal.trim()}
+                                            onClick={async () => {
+                                              try {
+                                                const res = await fetch(`${API_BASE}/api/v1/alerts/${encodeURIComponent(selectedAlert.event_id)}/decision`, {
+                                                  method: 'POST',
+                                                  headers: { 'Content-Type': 'application/json', 'X-User-ID': activeUser.user_id },
+                                                  body: JSON.stringify({
+                                                    recommendation_id: rec.id,
+                                                    decision: 'rejected',
+                                                    reason: reasonVal.trim(),
+                                                    change_decision: Boolean(activeDec),
+                                                  }),
+                                                });
+                                                const data = await res.json();
+                                                if (res.ok) {
+                                                  showToast(data.note || 'Rejected: no action was executed.', 'success');
+                                                  setDecisionReasons(prev => ({ ...prev, [reasonKey]: '' }));
+                                                  await fetchAlerts();
+                                                } else {
+                                                  showToast(data.detail || 'Failed to record rejection.', 'error');
+                                                }
+                                              } catch {
+                                                showToast('Network error recording decision.', 'error');
+                                              }
+                                            }}
+                                          >
+                                            Reject
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
                           <div>
                             <div style={{ fontWeight: '600', color: 'var(--text-main)', marginBottom: '4px' }}>Contributing Risk Factors:</div>
                             <ul style={{ paddingLeft: '16px', color: 'var(--text-muted)' }}>
                               {(() => {
                                 try {
-                                  const r = JSON.parse(selectedAlert.reasons || '[]');
+                                  const r = Array.isArray(selectedAlert.reasons)
+                                    ? selectedAlert.reasons
+                                    : JSON.parse(selectedAlert.reasons || '[]');
                                   return r.length > 0 ? r.map((item, i) => <li key={i}>{item}</li>) : <li>Normal operational baseline event</li>;
                                 } catch {
                                   return <li>{selectedAlert.reasons || 'Operational baseline'}</li>;

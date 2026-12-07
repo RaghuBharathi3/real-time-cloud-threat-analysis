@@ -7,6 +7,7 @@ from typing import Dict, Any, List
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support, confusion_matrix
 from .module2_preprocessing import preprocess_dataframe
+from .module6_risk_response import calculate_risk_score
 
 logger = logging.getLogger(__name__)
 
@@ -59,64 +60,6 @@ def generate_compliance_recommendations(
     return {
         "actionable_recommendation": recommendation,
         "framework_mappings": frameworks
-    }
-
-def calculate_risk_score(
-    prediction: str,
-    confidence: float,
-    features: Dict[str, Any]
-) -> Dict[str, Any]:
-    """
-    Risk Scoring Engine:
-    Computes a deterministic, explainable risk score (0-100) and severity category.
-    Categories:
-      0-29   : LOW
-      30-59  : MEDIUM
-      60-79  : HIGH
-      80-100 : CRITICAL
-    """
-    failed_attempts = features.get("failed_attempts", 0)
-    request_frequency = features.get("request_frequency", 1)
-    is_sensitive = features.get("is_sensitive_resource", 0)
-    is_unusual = features.get("is_unusual_location", 0)
-
-    if prediction == "normal":
-        base_score = 10
-        if failed_attempts > 0:
-            base_score += min(15, failed_attempts * 5)
-        if request_frequency > 10:
-            base_score += 10
-        if is_unusual:
-            base_score += 5
-        risk_score = min(29, max(5, int(base_score)))
-    elif prediction == "brute_force":
-        base_score = 65 + int(confidence * 20)
-        base_score += min(15, failed_attempts * 2)
-        risk_score = min(100, max(60, int(base_score)))
-    elif prediction == "unauthorized_access":
-        base_score = 60 + int(confidence * 20)
-        if is_sensitive:
-            base_score += 10
-        if is_unusual:
-            base_score += 5
-        if request_frequency > 10:
-            base_score += min(5, request_frequency // 5)
-        risk_score = min(100, max(60, int(base_score)))
-    else:
-        risk_score = 30
-
-    if risk_score >= 80:
-        severity = "CRITICAL"
-    elif risk_score >= 60:
-        severity = "HIGH"
-    elif risk_score >= 30:
-        severity = "MEDIUM"
-    else:
-        severity = "LOW"
-
-    return {
-        "risk_score": risk_score,
-        "severity": severity
     }
 
 def train_threat_model(train_csv_path: str, eval_csv_path: str) -> Dict[str, Any]:

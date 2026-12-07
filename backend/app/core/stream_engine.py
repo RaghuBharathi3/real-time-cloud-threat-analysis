@@ -13,7 +13,9 @@ logger = logging.getLogger(__name__)
 from ..modules.module1_event_collection import validate_security_event
 from ..modules.module2_preprocessing import preprocess_event
 from ..modules.module3_threat_detection import predict_threat
-from ..db import SessionLocal, SecurityAlert
+from ..modules.module6_risk_response import assess_risk
+from ..schemas import SuspiciousEvent
+from ..db import SessionLocal, SecurityAlert, AlertRiskAssessment
 
 class StreamEngine:
     """
@@ -325,6 +327,32 @@ class StreamEngine:
             conf = threat_res["confidence"]
             risk = threat_res["risk_score"]
             sev = threat_res["severity"]
+            score_breakdown: Dict[str, int] = {}
+            recommendations_list: List[Dict[str, Any]] = []
+
+            if threat_status == "Suspicious":
+                suspicious_ev = SuspiciousEvent(
+                    event_id=val.event_id,
+                    timestamp=val.timestamp,
+                    cloud_provider=val.cloud_provider,
+                    event_type=val.event_type,
+                    event_name=val.event_name,
+                    user_id=val.user_id,
+                    resource=val.resource,
+                    ip_address=val.ip_address,
+                    location=val.location,
+                    location_status=feat.get("location_status", "unknown"),
+                    features=feat,
+                    threat_type=threat_type,
+                    model_label=threat_res.get("model_label", "unknown"),
+                    confidence=float(conf),
+                    reason=list(threat_res.get("reason", [])),
+                )
+                m6_assessment = assess_risk(suspicious_ev)
+                risk = m6_assessment.risk_score
+                sev = m6_assessment.severity
+                score_breakdown = dict(m6_assessment.score_breakdown)
+                recommendations_list = [r.model_dump() for r in m6_assessment.recommendations]
 
             with self._lock:
                 self.pipeline_stages["ml_classification"]["status"] = "RUNNING"
@@ -372,6 +400,16 @@ class StreamEngine:
                     source_mode=source_mode
                 )
                 db.add(db_alert)
+                if threat_status == "Suspicious":
+                    db.add(
+                        AlertRiskAssessment(
+                            alert_id=val.event_id,
+                            risk_score=risk,
+                            severity=sev,
+                            score_breakdown_json=json.dumps(score_breakdown),
+                            recommendations_json=json.dumps(recommendations_list),
+                        )
+                    )
                 db.commit()
                 with self._lock:
                     self.pipeline_stages["database"]["status"] = "RUNNING"
@@ -439,6 +477,8 @@ class StreamEngine:
                 "severity": sev,
                 "reasons": json.dumps(threat_res["reason"]),
                 "compliance_recommendations": json.dumps(threat_res.get("compliance", {})),
+                "score_breakdown": score_breakdown,
+                "recommendations": recommendations_list,
                 "source_mode": source_mode,
                 "latency_ms": round((time.time() - start_t) * 1000, 1)
             }

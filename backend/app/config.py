@@ -62,6 +62,23 @@ _RAW_SETTINGS = {
     "COLLECTION_LOOKBACK_MINUTES": int(os.getenv("COLLECTION_LOOKBACK_MINUTES", "60")),
 }
 
+# --- MODULE 6 DETERMINISTIC RISK CONFIG ---
+RISK_WEIGHTS = {
+    "confidence": 20,
+    "category": 15,
+    "failed_attempts": 20,
+    "request_frequency": 15,
+    "sensitive_resource": 15,
+    "unusual_location": 15,
+}
+
+RISK_BANDS = {
+    "LOW": (0, 29),
+    "MEDIUM": (30, 59),
+    "HIGH": (60, 79),
+    "CRITICAL": (80, 100),
+}
+
 def get_cloud_credentials_summary() -> dict:
     gcp_creds_path = _RAW_SETTINGS.get("GOOGLE_APPLICATION_CREDENTIALS")
     gcp_file_exists = bool(gcp_creds_path and os.path.exists(gcp_creds_path))
