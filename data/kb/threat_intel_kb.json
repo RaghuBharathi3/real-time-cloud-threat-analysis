@@ -1,0 +1,326 @@
+{
+  "kb_version": "1.0.0",
+  "note": "Own-words summaries drafted for Phase 3 RAG. Team should verify every source_ref marked [VERIFY_SOURCE] against official documentation.",
+  "chunks": [
+    {
+      "chunk_id": "mitre-t1110-brute-force",
+      "title": "MITRE ATT&CK T1110: Brute Force Overview",
+      "source_ref": "https://attack.mitre.org/techniques/T1110/ [VERIFY_SOURCE]",
+      "published_or_updated": "2024-10-01",
+      "topic": "brute_force",
+      "cloud_provider": "all",
+      "chunk_type": "attack_technique",
+      "text": "Adversaries use brute force techniques to systematically guess passwords, PINs, or API tokens when valid credentials are unknown. In cloud control planes, this appears as repeated failed console logins or token-endpoint rejections from one or more external IP addresses within a short window."
+    },
+    {
+      "chunk_id": "mitre-t1110-003-password-spray",
+      "title": "MITRE ATT&CK T1110.003: Password Spraying",
+      "source_ref": "https://attack.mitre.org/techniques/T1110/003/ [VERIFY_SOURCE]",
+      "published_or_updated": "2024-10-01",
+      "topic": "brute_force",
+      "cloud_provider": "all",
+      "chunk_type": "attack_technique",
+      "text": "Password spraying tests a single common password against many cloud accounts to avoid per-account lockout thresholds. Analysts should look for low per-user failure counts spread across multiple principals from the same source IP or ASN."
+    },
+    {
+      "chunk_id": "mitre-t1110-004-credential-stuffing",
+      "title": "MITRE ATT&CK T1110.004: Credential Stuffing",
+      "source_ref": "https://attack.mitre.org/techniques/T1110/004/ [VERIFY_SOURCE]",
+      "published_or_updated": "2024-10-01",
+      "topic": "brute_force",
+      "cloud_provider": "all",
+      "chunk_type": "attack_technique",
+      "text": "Credential stuffing replays leaked username-password pairs from external breaches against cloud IAM portals. High-velocity login attempts with mixed success and failure responses from unfamiliar geographies are key telemetry indicators."
+    },
+    {
+      "chunk_id": "mitre-t1078-004-cloud-accounts",
+      "title": "MITRE ATT&CK T1078.004: Valid Cloud Accounts",
+      "source_ref": "https://attack.mitre.org/techniques/T1078/004/ [VERIFY_SOURCE]",
+      "published_or_updated": "2024-10-01",
+      "topic": "valid_accounts",
+      "cloud_provider": "all",
+      "chunk_type": "attack_technique",
+      "text": "Attackers who obtain valid cloud IAM user or service-principal credentials can authenticate without triggering failed-login alerts. Detection relies on anomalous API call frequency, unusual resource targets, or unexpected source locations."
+    },
+    {
+      "chunk_id": "mitre-t1552-unsecured-credentials",
+      "title": "MITRE ATT&CK T1552: Unsecured Credentials & Secret Stores",
+      "source_ref": "https://attack.mitre.org/techniques/T1552/ [VERIFY_SOURCE]",
+      "published_or_updated": "2024-10-01",
+      "topic": "credential_access",
+      "cloud_provider": "all",
+      "chunk_type": "attack_technique",
+      "text": "Adversaries target cloud secret managers, key vaults, and KMS keys to harvest API keys, database passwords, and signing certificates. Unexpected read bursts against vault or KMS resources warrant immediate investigation."
+    },
+    {
+      "chunk_id": "mitre-t1530-cloud-storage-access",
+      "title": "MITRE ATT&CK T1530: Data from Cloud Storage",
+      "source_ref": "https://attack.mitre.org/techniques/T1530/ [VERIFY_SOURCE]",
+      "published_or_updated": "2024-10-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "all",
+      "chunk_type": "attack_technique",
+      "text": "Unauthorized access to cloud object storage buckets such as S3, Azure Blob, GCS, or OCI Object Storage can expose sensitive financial or operational records. Sudden spikes in GetObject or read operations from non-standard principals indicate potential data staging."
+    },
+    {
+      "chunk_id": "mitre-t1098-account-manipulation",
+      "title": "MITRE ATT&CK T1098: Account & IAM Policy Manipulation",
+      "source_ref": "https://attack.mitre.org/techniques/T1098/ [VERIFY_SOURCE]",
+      "published_or_updated": "2024-10-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "all",
+      "chunk_type": "attack_technique",
+      "text": "After gaining initial access, adversaries modify IAM policies, attach privileged roles, or create new access keys to maintain persistence. API calls targeting iam_policy_manager or SetIamPolicy should be reviewed against change tickets."
+    },
+    {
+      "chunk_id": "inv-brute-force-triage",
+      "title": "Investigating Cloud Brute-Force Login Alerts",
+      "source_ref": "NIST SP 800-61 Rev. 2 / Auth Triage Playbook [VERIFY_SOURCE]",
+      "published_or_updated": "2024-06-01",
+      "topic": "brute_force",
+      "cloud_provider": "all",
+      "chunk_type": "investigation",
+      "text": "When triaging repeated authentication failures, confirm whether any subsequent login succeeded from the same IP or user agent. Check MFA challenge status, verify with the account owner out-of-band, and inspect whether multiple accounts were targeted from the same source."
+    },
+    {
+      "chunk_id": "inv-unauthorized-resource-triage",
+      "title": "Investigating Sensitive Cloud Resource Access",
+      "source_ref": "NIST SP 800-61 Rev. 2 / Access Triage Playbook [VERIFY_SOURCE]",
+      "published_or_updated": "2024-06-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "all",
+      "chunk_type": "investigation",
+      "text": "For anomalous access to sensitive buckets, vaults, or KMS keys, compare the caller principal, event_name, and request_frequency against the principal's normal role. Determine whether the calls returned HTTP 200 or AccessDenied errors before escalating."
+    },
+    {
+      "chunk_id": "inv-api-burst-triage",
+      "title": "Investigating High-Frequency Cloud API Bursts",
+      "source_ref": "CIS Controls v8.1 Section 8 & 13 [VERIFY_SOURCE]",
+      "published_or_updated": "2024-05-01",
+      "topic": "api_abuse",
+      "cloud_provider": "all",
+      "chunk_type": "investigation",
+      "text": "High request_frequency bursts can indicate automated reconnaissance, credential enumeration, or legitimate CI/CD jobs. Inspect the specific API action (event_name), user-agent string, and whether read-only list/describe calls or mutating calls dominated."
+    },
+    {
+      "chunk_id": "inv-unusual-location-heuristic",
+      "title": "Evaluating Geographic Location Indicators Safely",
+      "source_ref": "Internal SecOps Triage Guide [VERIFY_SOURCE]",
+      "published_or_updated": "2025-01-15",
+      "topic": "incident_handling",
+      "cloud_provider": "all",
+      "chunk_type": "investigation",
+      "text": "Country-level location lists are weak heuristics: legitimate employees travel or use VPNs, while attackers often route through common cloud regions. Always corroborate location anomalies with failed_attempts, resource sensitivity, and principal identity."
+    },
+    {
+      "chunk_id": "mit-brute-force-mfa-lockout",
+      "title": "Mitigating Credential Brute-Force Attacks",
+      "source_ref": "CIS Critical Security Controls v8.1 Control 5.4 & 6.3 [VERIFY_SOURCE]",
+      "published_or_updated": "2024-05-01",
+      "topic": "brute_force",
+      "cloud_provider": "all",
+      "chunk_type": "mitigation",
+      "text": "Primary mitigations for brute-force activity include enforcing phishing-resistant MFA on all console and IAM users, applying temporary account lockouts or rate limits, and blocking confirmed malicious source IPs at the perimeter after analyst approval."
+    },
+    {
+      "chunk_id": "mit-credential-rotation-sessions",
+      "title": "Credential Rotation and Session Revocation",
+      "source_ref": "NIST SP 800-61 Rev. 2 Containment Guidance [VERIFY_SOURCE]",
+      "published_or_updated": "2024-06-01",
+      "topic": "credential_access",
+      "cloud_provider": "all",
+      "chunk_type": "mitigation",
+      "text": "If unauthorized access to a key vault, secret store, or IAM principal is suspected, rotate exposed access keys and revoke active temporary security tokens or STS sessions. Require explicit analyst approval before disabling production service principals."
+    },
+    {
+      "chunk_id": "mit-least-privilege-iam",
+      "title": "Enforcing Least-Privilege Cloud IAM Policies",
+      "source_ref": "CIS Critical Security Controls v8.1 Control 6.8 [VERIFY_SOURCE]",
+      "published_or_updated": "2024-05-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "all",
+      "chunk_type": "mitigation",
+      "text": "Scope IAM roles and resource policies to the minimum actions and buckets required for each workload. Separate administrative control-plane permissions from routine data-plane access and require MFA for sensitive KMS or IAM operations."
+    },
+    {
+      "chunk_id": "aws-cloudtrail-console-login",
+      "title": "AWS CloudTrail ConsoleLogin Investigation",
+      "source_ref": "AWS CloudTrail User Guide: ConsoleLogin Events [VERIFY_SOURCE]",
+      "published_or_updated": "2024-08-01",
+      "topic": "brute_force",
+      "cloud_provider": "aws",
+      "chunk_type": "investigation",
+      "text": "In AWS CloudTrail, ConsoleLogin events record responseElements.ConsoleLogin ('Success' or 'Failure') and additionalEventData.MFAUsed. Analysts should check sourceIPAddress, userIdentity.arn, and whether root or IAM users were targeted."
+    },
+    {
+      "chunk_id": "aws-s3-kms-access-audit",
+      "title": "AWS S3 and KMS Sensitive Resource Auditing",
+      "source_ref": "AWS Security Best Practices: S3 & KMS [VERIFY_SOURCE]",
+      "published_or_updated": "2024-08-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "aws",
+      "chunk_type": "investigation",
+      "text": "Review AWS CloudTrail data events for S3 GetObject and KMS Decrypt calls on sensitive resources such as s3_bucket_finance or kms_keys. Verify whether requests originated from expected VPC endpoints or external IPs."
+    },
+    {
+      "chunk_id": "aws-iam-containment",
+      "title": "AWS IAM Containment & Session Revocation",
+      "source_ref": "AWS IAM User Guide: Revoking Temporary Credentials [VERIFY_SOURCE]",
+      "published_or_updated": "2024-08-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "aws",
+      "chunk_type": "mitigation",
+      "text": "To contain compromised AWS IAM principals, attach a deny-all inline policy or revoke active STS sessions using aws:TokenIssueTime conditions, deactivate compromised access keys, and require analyst sign-off before deleting roles."
+    },
+    {
+      "chunk_id": "azure-entra-signin-bruteforce",
+      "title": "Azure Entra ID SignIn Failure Investigation",
+      "source_ref": "Microsoft Entra ID Sign-in Logs Documentation [VERIFY_SOURCE]",
+      "published_or_updated": "2024-09-01",
+      "topic": "brute_force",
+      "cloud_provider": "azure",
+      "chunk_type": "investigation",
+      "text": "When investigating Azure SignIn failures, inspect Entra ID error codes (such as AADSTS50126 for invalid password or AADSTS50053 for smart lockout), Conditional Access evaluation, and callerIpAddress."
+    },
+    {
+      "chunk_id": "azure-keyvault-secret-access",
+      "title": "Azure Key Vault Secret Read Anomaly",
+      "source_ref": "Microsoft Azure Key Vault Logging & Security [VERIFY_SOURCE]",
+      "published_or_updated": "2024-09-01",
+      "topic": "credential_access",
+      "cloud_provider": "azure",
+      "chunk_type": "investigation",
+      "text": "Operations such as Microsoft.KeyVault/vaults/secrets/read on azure_keyvault indicate secret retrieval. Verify whether the caller is an authorized DevOps service principal, check Key Vault firewall rules, and audit which secrets were accessed."
+    },
+    {
+      "chunk_id": "azure-containment-rbac",
+      "title": "Azure Entra Containment and Secret Rotation",
+      "source_ref": "Microsoft Entra Incident Response Playbook [VERIFY_SOURCE]",
+      "published_or_updated": "2024-09-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "azure",
+      "chunk_type": "mitigation",
+      "text": "Contain suspected Azure compromises by revoking refresh tokens in Entra ID, disabling or rotating Service Principal client secrets, and tightening Key Vault RBAC and private-endpoint access policies."
+    },
+    {
+      "chunk_id": "gcp-audit-login-bruteforce",
+      "title": "GCP Cloud Audit Login Failure Triage",
+      "source_ref": "Google Cloud Audit Logs Documentation [VERIFY_SOURCE]",
+      "published_or_updated": "2024-07-01",
+      "topic": "brute_force",
+      "cloud_provider": "gcp",
+      "chunk_type": "investigation",
+      "text": "GCP authentication failures appear in Cloud Logging under login events. Inspect protoPayload.authenticationInfo.principalEmail, requestMetadata.callerIp, and Workspace/Cloud Identity MFA enforcement status."
+    },
+    {
+      "chunk_id": "gcp-kms-storage-audit",
+      "title": "GCP Cloud KMS and Storage Data Access",
+      "source_ref": "Google Cloud Security Best Practices: KMS & GCS [VERIFY_SOURCE]",
+      "published_or_updated": "2024-07-01",
+      "topic": "credential_access",
+      "cloud_provider": "gcp",
+      "chunk_type": "investigation",
+      "text": "High-frequency calls to cloudkms.CryptoKeyVersions.decrypt or storage.objects.get on gcp_kms or gcp_cloud_storage can signal automated data access. Confirm whether the service account belongs to an expected Compute/GKE workload."
+    },
+    {
+      "chunk_id": "gcp-iam-containment",
+      "title": "GCP Service Account Key Rotation & IAM Containment",
+      "source_ref": "Google Cloud IAM Best Practices [VERIFY_SOURCE]",
+      "published_or_updated": "2024-07-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "gcp",
+      "chunk_type": "mitigation",
+      "text": "If a GCP service account or user is suspected of unauthorized access, disable the compromised service account key, review recent SetIamPolicy bindings, and restrict access via VPC Service Controls."
+    },
+    {
+      "chunk_id": "oci-identity-signin-triage",
+      "title": "OCI Identity Sign-In & Cloud Guard Triage",
+      "source_ref": "Oracle Cloud Infrastructure Audit & Cloud Guard Docs [VERIFY_SOURCE]",
+      "published_or_updated": "2024-06-01",
+      "topic": "brute_force",
+      "cloud_provider": "oci",
+      "chunk_type": "investigation",
+      "text": "For OCI signin failures (com.oraclecloud.identity.signin), verify the compartment, user OCID, and Cloud Guard detector alerts. Confirm whether the login targeted oci_compute_admin or tenancy administrator accounts."
+    },
+    {
+      "chunk_id": "oci-vault-objectstore-audit",
+      "title": "OCI Vault & Object Storage Security Review",
+      "source_ref": "Oracle Cloud Infrastructure Vault & Object Storage Security [VERIFY_SOURCE]",
+      "published_or_updated": "2024-06-01",
+      "topic": "credential_access",
+      "cloud_provider": "oci",
+      "chunk_type": "investigation",
+      "text": "Audit calls to com.oraclecloud.vault.getsecret and com.oraclecloud.objectstorage.getobject against oci_vault and oci_object_store. Check whether API signing keys were used from unexpected caller IPs."
+    },
+    {
+      "chunk_id": "oci-containment-keys",
+      "title": "OCI API Key Revocation and Policy Containment",
+      "source_ref": "Oracle Cloud Infrastructure IAM Security Guide [VERIFY_SOURCE]",
+      "published_or_updated": "2024-06-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "oci",
+      "chunk_type": "mitigation",
+      "text": "Rotate or revoke OCI API signing keys and auth tokens for affected principals, restrict IAM policies to specific compartments, and require MFA for console administrators."
+    },
+    {
+      "chunk_id": "nist-ir-lifecycle-basics",
+      "title": "NIST SP 800-61 Incident Handling Lifecycle",
+      "source_ref": "NIST SP 800-61 Rev. 2 [VERIFY_SOURCE]",
+      "published_or_updated": "2024-06-01",
+      "topic": "incident_handling",
+      "cloud_provider": "all",
+      "chunk_type": "investigation",
+      "text": "Effective incident handling separates detection and analysis from containment, eradication, and recovery. Analysts should preserve audit evidence and verify impact before applying disruptive containment actions such as account lockouts."
+    },
+    {
+      "chunk_id": "nist-human-in-the-loop",
+      "title": "Human-in-the-Loop Approval for Cloud Containment",
+      "source_ref": "NIST CSF 2.0 RS.MI-01 / Internal Policy [VERIFY_SOURCE]",
+      "published_or_updated": "2025-01-01",
+      "topic": "incident_handling",
+      "cloud_provider": "all",
+      "chunk_type": "mitigation",
+      "text": "Automated containment like disabling service principals or blocking IP ranges can disrupt production workloads. Consequential actions must require explicit analyst approval with a documented reason in the audit trail."
+    },
+    {
+      "chunk_id": "mitre-t1087-account-discovery",
+      "title": "MITRE ATT&CK T1087.004: Cloud Account & Resource Discovery",
+      "source_ref": "https://attack.mitre.org/techniques/T1087/004/ [VERIFY_SOURCE]",
+      "published_or_updated": "2024-10-01",
+      "topic": "api_abuse",
+      "cloud_provider": "all",
+      "chunk_type": "attack_technique",
+      "text": "Adversaries enumerate cloud IAM users, roles, and storage resources using bursty read-only API calls (such as DescribeInstances or ListAttachedUserPolicies) to map privileges before attempting lateral movement or data access."
+    },
+    {
+      "chunk_id": "inv-evidence-limitations",
+      "title": "Evidence Limitations in Single-Event Cloud Telemetry",
+      "source_ref": "Internal SecOps Analysis Standard [VERIFY_SOURCE]",
+      "published_or_updated": "2025-01-15",
+      "topic": "incident_handling",
+      "cloud_provider": "all",
+      "chunk_type": "investigation",
+      "text": "A single normalized security event does not prove whether a breach succeeded, whether credentials were stolen, or whether data was exfiltrated. Analysts must inspect response codes, bytes transferred, and subsequent session activity before concluding compromise."
+    },
+    {
+      "chunk_id": "mit-api-rate-limiting",
+      "title": "API Rate Limiting and Anomaly Alerting",
+      "source_ref": "OWASP API Security Top 10 (API4:2023) [VERIFY_SOURCE]",
+      "published_or_updated": "2024-03-01",
+      "topic": "api_abuse",
+      "cloud_provider": "all",
+      "chunk_type": "mitigation",
+      "text": "Enforce per-principal API rate limits, budget alerts, and anomaly thresholds on sensitive cloud endpoints to limit automated scraping, credential stuffing, and resource exhaustion."
+    },
+    {
+      "chunk_id": "inv-admin-portal-access",
+      "title": "Investigating Privileged Admin Portal Access",
+      "source_ref": "CIS Critical Security Controls v8.1 Control 4 & 6 [VERIFY_SOURCE]",
+      "published_or_updated": "2024-05-01",
+      "topic": "unauthorized_access",
+      "cloud_provider": "all",
+      "chunk_type": "investigation",
+      "text": "Access attempts against administrative resources like ec2_admin_portal, oci_compute_admin, or azure_iam require verifying whether the actor is an approved administrator operating from an expected bastion or corporate network."
+    }
+  ]
+}

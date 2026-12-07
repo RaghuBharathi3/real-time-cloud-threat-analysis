@@ -79,6 +79,15 @@ RISK_BANDS = {
     "CRITICAL": (80, 100),
 }
 
+# --- MODULE 4 RAG CONFIG ---
+RAG_EMBEDDING_MODEL = os.getenv("RAG_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+RAG_TOP_K = int(os.getenv("RAG_TOP_K", "3"))
+RAG_MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.25"))
+KB_PATH = os.getenv(
+    "KB_PATH",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data", "kb", "threat_intel_kb.json"),
+)
+
 def get_cloud_credentials_summary() -> dict:
     gcp_creds_path = _RAW_SETTINGS.get("GOOGLE_APPLICATION_CREDENTIALS")
     gcp_file_exists = bool(gcp_creds_path and os.path.exists(gcp_creds_path))

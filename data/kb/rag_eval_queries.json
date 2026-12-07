@@ -1,0 +1,93 @@
+{
+  "description": "Hand-labelled retrieval evaluation set for Module 4, including irrelevant queries to measure false-confident matches.",
+  "queries": [
+    {
+      "id": "Q01",
+      "query": "Possible Brute-Force Activity aws cloud_console ConsoleLogin Multiple failed authentication attempts",
+      "cloud_provider": "aws",
+      "topics": ["brute_force", "valid_accounts", "incident_handling"],
+      "expected_chunk_ids": ["aws-cloudtrail-console-login", "mitre-t1110-brute-force", "inv-brute-force-triage", "mit-brute-force-mfa-lockout"],
+      "is_irrelevant": false
+    },
+    {
+      "id": "Q02",
+      "query": "Possible Unauthorized Resource Access azure azure_keyvault Microsoft.KeyVault/vaults/secrets/read",
+      "cloud_provider": "azure",
+      "topics": ["unauthorized_access", "credential_access", "api_abuse", "incident_handling"],
+      "expected_chunk_ids": ["azure-keyvault-secret-access", "mitre-t1552-unsecured-credentials", "inv-unauthorized-resource-triage", "azure-containment-rbac"],
+      "is_irrelevant": false
+    },
+    {
+      "id": "Q03",
+      "query": "Possible Unauthorized Resource Access gcp gcp_kms cloudkms.CryptoKeyVersions.decrypt Abnormal request velocity",
+      "cloud_provider": "gcp",
+      "topics": ["unauthorized_access", "credential_access", "api_abuse", "incident_handling"],
+      "expected_chunk_ids": ["gcp-kms-storage-audit", "mitre-t1552-unsecured-credentials", "inv-api-burst-triage"],
+      "is_irrelevant": false
+    },
+    {
+      "id": "Q04",
+      "query": "Possible Brute-Force Activity oci oci_compute_admin com.oraclecloud.identity.signin",
+      "cloud_provider": "oci",
+      "topics": ["brute_force", "valid_accounts", "incident_handling"],
+      "expected_chunk_ids": ["oci-identity-signin-triage", "mitre-t1110-brute-force", "inv-brute-force-triage"],
+      "is_irrelevant": false
+    },
+    {
+      "id": "Q05",
+      "query": "Possible Unauthorized Resource Access aws s3_bucket_finance GetObject",
+      "cloud_provider": "aws",
+      "topics": ["unauthorized_access", "credential_access", "api_abuse", "incident_handling"],
+      "expected_chunk_ids": ["aws-s3-kms-access-audit", "mitre-t1530-cloud-storage-access", "inv-unauthorized-resource-triage"],
+      "is_irrelevant": false
+    },
+    {
+      "id": "Q06",
+      "query": "Possible Unauthorized Resource Access aws iam_policy_manager AttachRolePolicy",
+      "cloud_provider": "aws",
+      "topics": ["unauthorized_access", "credential_access", "api_abuse", "incident_handling"],
+      "expected_chunk_ids": ["mitre-t1098-account-manipulation", "aws-iam-containment", "mit-least-privilege-iam"],
+      "is_irrelevant": false
+    },
+    {
+      "id": "Q07",
+      "query": "Possible Brute-Force Activity azure azure_portal SignIn AADSTS50126",
+      "cloud_provider": "azure",
+      "topics": ["brute_force", "valid_accounts", "incident_handling"],
+      "expected_chunk_ids": ["azure-entra-signin-bruteforce", "mitre-t1110-brute-force", "inv-brute-force-triage"],
+      "is_irrelevant": false
+    },
+    {
+      "id": "Q08",
+      "query": "Possible Unauthorized Resource Access oci oci_vault com.oraclecloud.vault.getsecret",
+      "cloud_provider": "oci",
+      "topics": ["unauthorized_access", "credential_access", "api_abuse", "incident_handling"],
+      "expected_chunk_ids": ["oci-vault-objectstore-audit", "mitre-t1552-unsecured-credentials", "oci-containment-keys"],
+      "is_irrelevant": false
+    },
+    {
+      "id": "Q09",
+      "query": "chocolate cake baking recipe oven temperature frosting",
+      "cloud_provider": null,
+      "topics": null,
+      "expected_chunk_ids": [],
+      "is_irrelevant": true
+    },
+    {
+      "id": "Q10",
+      "query": "football world cup tournament schedule goals stadium",
+      "cloud_provider": null,
+      "topics": null,
+      "expected_chunk_ids": [],
+      "is_irrelevant": true
+    },
+    {
+      "id": "Q11",
+      "query": "tomato gardening soil watering sunlight fertilizer",
+      "cloud_provider": null,
+      "topics": null,
+      "expected_chunk_ids": [],
+      "is_irrelevant": true
+    }
+  ]
+}
