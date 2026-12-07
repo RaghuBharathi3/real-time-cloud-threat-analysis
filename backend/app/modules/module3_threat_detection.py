@@ -1,4 +1,5 @@
 import os
+import logging
 import joblib
 import numpy as np
 import pandas as pd
@@ -6,6 +7,8 @@ from typing import Dict, Any, List
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support, confusion_matrix
 from .module2_preprocessing import preprocess_dataframe
+
+logger = logging.getLogger(__name__)
 
 MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models")
 MODEL_PATH = os.path.join(MODEL_DIR, "threat_detector.joblib")
@@ -182,21 +185,12 @@ def predict_threat(preprocessed_features: Dict[str, Any], resource_name: str = "
     computes Risk Score and provides Compliance Recommendations.
     """
     if not os.path.exists(MODEL_PATH):
-        root_dir = os.path.dirname(os.path.dirname(os.path.dirname(MODEL_DIR)))
-        train_path = os.path.join(root_dir, "data", "raw", "security_events.csv")
-        eval_path = os.path.join(root_dir, "data", "raw", "security_events_eval.csv")
-        if os.path.exists(train_path) and os.path.exists(eval_path):
-            train_threat_model(train_path, eval_path)
-        else:
-            return {
-                "threat_status": "Unknown",
-                "threat_type": "Model not trained",
-                "confidence": 0.0,
-                "risk_score": 0,
-                "severity": "LOW",
-                "reason": ["Model is not trained and training datasets were not found."],
-                "compliance": {}
-            }
+        msg = (
+            f"Trained threat detection model not found at '{MODEL_PATH}'. "
+            "Silent retraining is disabled; restore the shipped model artifact or run training explicitly."
+        )
+        logger.error(msg)
+        raise FileNotFoundError(msg)
             
     clf = joblib.load(MODEL_PATH)
     X = pd.DataFrame([preprocessed_features])[FEATURES]

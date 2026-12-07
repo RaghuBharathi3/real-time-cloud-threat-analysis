@@ -44,7 +44,7 @@ def generate_dataset(filename, num_records, seed=42):
                 user = random.choice(users)
                 event_type = random.choice(["login", "resource_access", "api_call"])
                 ip = f"192.168.{random.randint(1, 100)}.{random.randint(1, 254)}" if random.random() > 0.3 else generate_ip()
-                location = random.choice(normal_locations)
+                location = random.choice(normal_locations + ["Unknown"])
                 failed_attempts = random.choice([0, 0, 0, 0, 1])  # Mostly 0, occasionally 1
                 resource = random.choice(normal_resources) if event_type != "login" else "cloud_console"
                 request_frequency = random.randint(1, 4)

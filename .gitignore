@@ -30,10 +30,11 @@ logs/
 .pids/
 
 # ML generated model binaries
-backend/app/models/
 backend/models/
 *.joblib
 *.pkl
+!backend/app/models/threat_detector.joblib
+!backend/app/models/model_metrics.joblib
 
 # Editor config files
 .vscode/

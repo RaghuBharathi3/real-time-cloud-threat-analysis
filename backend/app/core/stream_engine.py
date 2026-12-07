@@ -1,11 +1,14 @@
 import time
 import json
+import logging
 import threading
 import os
 import random
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 from ..modules.module1_event_collection import validate_security_event
 from ..modules.module2_preprocessing import preprocess_event
@@ -335,6 +338,7 @@ class StreamEngine:
                 self.log_activity("ML_MODEL", f"Classified {val.event_id} as {threat_type} (Conf: {int(conf*100)}%)", "INFO", val.event_id)
                 self.log_activity("RISK_ENGINE", f"Calculated risk {risk}/100 ({sev}) for {val.event_id}", "WARN" if risk >= 60 else "INFO", val.event_id)
         except Exception as e:
+            logger.error("Module 3 inference failed on %s: %s", val.event_id, e)
             with self._lock:
                 self.pipeline_stages["ml_classification"]["status"] = "ERROR"
                 self.pipeline_stages["ml_classification"]["details"] = f"Inference failed: {str(e)}"
@@ -352,6 +356,7 @@ class StreamEngine:
                     cloud_provider=val.cloud_provider,
                     user_id=val.user_id,
                     event_type=val.event_type,
+                    event_name=val.event_name,
                     ip_address=val.ip_address,
                     location=val.location,
                     failed_attempts=val.failed_attempts,
@@ -420,8 +425,10 @@ class StreamEngine:
                 "cloud_provider": val.cloud_provider,
                 "user_id": val.user_id,
                 "event_type": val.event_type,
+                "event_name": val.event_name,
                 "ip_address": val.ip_address,
                 "location": val.location,
+                "location_status": feat.get("location_status", "unknown"),
                 "failed_attempts": val.failed_attempts,
                 "resource": val.resource,
                 "request_frequency": val.request_frequency,
@@ -483,6 +490,7 @@ class StreamEngine:
 
                 self.process_event(sample, source_mode="DEMO")
             except Exception as e:
+                logger.error("Stream worker error (continuing loop): %s", e)
                 with self._lock:
                     self.error_message = str(e)
                     self.log_activity("STREAM", f"Worker error: {str(e)}", "ERROR")

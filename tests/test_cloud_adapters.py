@@ -63,10 +63,12 @@ def test_aws_event_normalization():
     assert normalized["event_id"] == "trail-12345"
     assert normalized["cloud_provider"] == "aws"
     assert normalized["event_type"] == "login"
+    assert normalized["event_name"] == "ConsoleLogin"
     assert normalized["ip_address"] == "198.51.100.22"
     
     validated = validate_raw_event(normalized)
     assert isinstance(validated, SecurityEvent)
+    assert validated.event_name == "ConsoleLogin"
 
 def test_azure_event_normalization():
     adapter = get_adapter("azure")
@@ -82,6 +84,7 @@ def test_azure_event_normalization():
     assert normalized["event_id"] == "az-evt-999"
     assert normalized["cloud_provider"] == "azure"
     assert normalized["event_type"] == "resource_access"
+    assert normalized["event_name"] == "Microsoft.KeyVault/vaults/secrets/read"
     
     validated = validate_raw_event(normalized)
     assert isinstance(validated, SecurityEvent)
@@ -102,6 +105,7 @@ def test_gcp_event_normalization():
     assert normalized["event_id"] == "gcp-audit-555"
     assert normalized["cloud_provider"] == "gcp"
     assert normalized["event_type"] == "resource_access"
+    assert normalized["event_name"] == "storage.objects.get"
     
     validated = validate_raw_event(normalized)
     assert isinstance(validated, SecurityEvent)
@@ -122,6 +126,7 @@ def test_oci_event_normalization():
     assert normalized["event_id"] == "oci-guard-777"
     assert normalized["cloud_provider"] == "oci"
     assert normalized["event_type"] == "resource_access"
+    assert normalized["event_name"] == "com.oraclecloud.objectstorage.getobject"
     
     validated = validate_raw_event(normalized)
     assert isinstance(validated, SecurityEvent)

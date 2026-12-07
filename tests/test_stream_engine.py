@@ -148,3 +148,28 @@ def test_stream_clear_demo_data():
     db.delete(persisted_real)
     db.commit()
     db.close()
+
+def test_stream_engine_logs_missing_model_without_crashing(monkeypatch):
+    """Verifies missing model raises clearly in process_event and is caught in worker loop."""
+    import app.modules.module3_threat_detection as m3
+    from app.core.stream_engine import StreamEngine
+
+    monkeypatch.setattr(m3, "MODEL_PATH", "/nonexistent/model.joblib")
+    engine = StreamEngine()
+    sample = {
+        "event_id": "EVT-MISSING-MODEL",
+        "timestamp": "2026-09-02T14:00:00Z",
+        "cloud_provider": "aws",
+        "user_id": "u1",
+        "event_type": "login",
+        "event_name": "ConsoleLogin",
+        "ip_address": "1.2.3.4",
+        "location": "US",
+        "failed_attempts": 0,
+        "resource": "cloud_console",
+        "request_frequency": 1,
+    }
+    with pytest.raises(FileNotFoundError):
+        engine.process_event(sample, source_mode="DEMO")
+    assert engine.pipeline_stages["ml_classification"]["status"] == "ERROR"
+    assert any(entry["stage"] == "ML_MODEL" and entry["level"] == "ERROR" for entry in engine.activity_timeline)

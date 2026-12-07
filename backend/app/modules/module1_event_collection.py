@@ -8,6 +8,7 @@ class SecurityEvent(BaseModel):
     cloud_provider: str = Field("aws", description="Cloud provider name: aws, azure, gcp, oci")
     user_id: str = Field(..., description="Identifier of the user")
     event_type: str = Field(..., description="Type of event: login, resource_access, api_call")
+    event_name: Optional[str] = Field(None, description="Original cloud provider action/event name")
     ip_address: str = Field(..., description="Source IPv4 address")
     location: Optional[str] = Field("Unknown", description="Geographic location code")
     failed_attempts: int = Field(0, ge=0, description="Number of failed authentication attempts")

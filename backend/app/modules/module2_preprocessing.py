@@ -1,5 +1,5 @@
 import pandas as pd
-from typing import Dict, Any, Set, Union
+from typing import Dict, Any, Optional, Set, Union
 from .module1_event_collection import SecurityEvent
 
 # List of known sensitive resources across AWS, Azure, GCP, and OCI
@@ -17,8 +17,9 @@ SENSITIVE_RESOURCES: Set[str] = {
 # Sensitive keyword substrings that flag custom resource names across providers
 SENSITIVE_KEYWORDS = ("keyvault", "vault", "kms", "secret", "finance", "admin", "iam", "policy", "root")
 
-# List of unusual locations flagged as higher risk in baseline security analysis
-UNUSUAL_LOCATIONS: Set[str] = {"CN", "RU", "KP", "UNKNOWN", "IR", "SY"}
+# List of known unusual locations flagged as higher risk heuristic in baseline security analysis
+UNUSUAL_LOCATIONS: Set[str] = {"CN", "RU", "KP", "IR", "SY"}
+UNKNOWN_LOCATIONS: Set[str] = {"UNKNOWN", "NAN", "NONE", "NULL", ""}
 
 def is_resource_sensitive(resource_name: str) -> int:
     """
@@ -33,16 +34,26 @@ def is_resource_sensitive(resource_name: str) -> int:
         return 1
     return 0
 
-def is_location_unusual(location_code: str) -> int:
+def get_location_status(location_code: Optional[str]) -> str:
     """
-    Evaluates whether a geolocation represents an unusual/anomalous origin.
+    Classifies a location string as 'known' or 'unknown'.
     """
     if not location_code:
-        return 1
+        return "unknown"
     loc_upper = str(location_code).upper().strip()
-    if loc_upper in UNUSUAL_LOCATIONS or loc_upper in {"NAN", "NONE", "NULL", ""}:
-        return 1
-    return 0
+    if loc_upper in UNKNOWN_LOCATIONS:
+        return "unknown"
+    return "known"
+
+def is_location_unusual(location_code: Optional[str]) -> int:
+    """
+    Evaluates whether a known geolocation represents an unusual/anomalous origin.
+    Unknown or missing locations return 0 (not counted as unusual).
+    """
+    if get_location_status(location_code) == "unknown":
+        return 0
+    loc_upper = str(location_code).upper().strip()
+    return 1 if loc_upper in UNUSUAL_LOCATIONS else 0
 
 def preprocess_single_event(event: Union[SecurityEvent, Dict[str, Any]]) -> Dict[str, Any]:
     """
@@ -55,15 +66,18 @@ def preprocess_single_event(event: Union[SecurityEvent, Dict[str, Any]]) -> Dict
         request_frequency = int(event.request_frequency) if event.request_frequency is not None else 1
         resource = event.resource or ""
         event_type = (event.event_type or "").lower().strip()
+        event_name = event.event_name
     else:
         location = event.get("location") or "Unknown"
         failed_attempts = int(event.get("failed_attempts", 0))
         request_frequency = int(event.get("request_frequency", 1))
         resource = str(event.get("resource", ""))
         event_type = str(event.get("event_type", "")).lower().strip()
+        event_name = event.get("event_name")
 
     is_login = 1 if event_type == "login" else 0
     is_sensitive_resource = is_resource_sensitive(resource)
+    location_status = get_location_status(location)
     is_unusual_location = is_location_unusual(location)
     is_api_or_resource_access = 1 if event_type in ["resource_access", "api_call"] else 0
 
@@ -73,7 +87,9 @@ def preprocess_single_event(event: Union[SecurityEvent, Dict[str, Any]]) -> Dict
         "is_login": is_login,
         "is_sensitive_resource": is_sensitive_resource,
         "is_unusual_location": is_unusual_location,
-        "is_api_or_resource_access": is_api_or_resource_access
+        "is_api_or_resource_access": is_api_or_resource_access,
+        "location_status": location_status,
+        "event_name": event_name,
     }
 
 preprocess_event = preprocess_single_event
@@ -95,6 +111,7 @@ def preprocess_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     # Feature engineering
     df_clean["is_login"] = (df_clean["event_type"] == "login").astype(int)
     df_clean["is_sensitive_resource"] = df_clean["resource"].apply(is_resource_sensitive)
+    df_clean["location_status"] = df_clean["location"].apply(get_location_status)
     df_clean["is_unusual_location"] = df_clean["location"].apply(is_location_unusual)
     df_clean["is_api_or_resource_access"] = df_clean["event_type"].isin(["resource_access", "api_call"]).astype(int)
 

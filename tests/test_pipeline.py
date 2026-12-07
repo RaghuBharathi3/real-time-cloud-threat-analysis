@@ -69,8 +69,27 @@ def test_module2_preprocessing_multi_cloud_resources():
         )
         features = preprocess_single_event(event)
         assert features["is_sensitive_resource"] == 1
-        assert features["is_unusual_location"] == 1
+        assert features["is_unusual_location"] == 0
+        assert features["location_status"] == "unknown"
         assert features["request_frequency"] == 15
+
+    known_unusual = SecurityEvent(
+        event_id="EVT_UNUSUAL_CN",
+        timestamp="2026-09-01T10:30:00Z",
+        cloud_provider="aws",
+        user_id="user_sec",
+        event_type="resource_access",
+        event_name="GetObject",
+        ip_address="10.0.0.1",
+        location="CN",
+        failed_attempts=0,
+        resource="s3_bucket_finance",
+        request_frequency=5
+    )
+    f_unusual = preprocess_single_event(known_unusual)
+    assert f_unusual["is_unusual_location"] == 1
+    assert f_unusual["location_status"] == "known"
+    assert f_unusual["event_name"] == "GetObject"
 
 def test_module3_prediction_and_risk_engine():
     # 1. Normal event test -> LOW severity
@@ -131,3 +150,18 @@ def test_risk_score_tiers():
     r_crit = calculate_risk_score("brute_force", 0.98, {"failed_attempts": 10, "request_frequency": 5, "is_sensitive_resource": 1, "is_unusual_location": 0})
     assert r_crit["severity"] in ["HIGH", "CRITICAL"]
     assert r_crit["risk_score"] >= 70
+
+def test_predict_threat_raises_when_model_missing(monkeypatch, tmp_path):
+    import app.modules.module3_threat_detection as m3
+    missing_path = str(tmp_path / "nonexistent_model.joblib")
+    monkeypatch.setattr(m3, "MODEL_PATH", missing_path)
+    with pytest.raises(FileNotFoundError, match="Silent retraining is disabled"):
+        m3.predict_threat({
+            "failed_attempts": 0,
+            "request_frequency": 1,
+            "is_login": 1,
+            "is_sensitive_resource": 0,
+            "is_unusual_location": 0,
+            "is_api_or_resource_access": 0,
+        })
+    assert not os.path.exists(missing_path)

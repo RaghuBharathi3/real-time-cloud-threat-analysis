@@ -30,6 +30,7 @@ class SecurityAlert(Base):
     cloud_provider = Column(String, default="aws", index=True)
     user_id = Column(String, index=True)
     event_type = Column(String)
+    event_name = Column(String, nullable=True)
     ip_address = Column(String)
     location = Column(String)
     failed_attempts = Column(Integer, default=0)
@@ -94,6 +95,8 @@ def migrate_db():
                     conn.exec_driver_sql("ALTER TABLE security_alerts ADD COLUMN source_mode VARCHAR DEFAULT 'DEMO';")
                 if "created_at" not in cols:
                     conn.exec_driver_sql("ALTER TABLE security_alerts ADD COLUMN created_at DATETIME;")
+                if "event_name" not in cols:
+                    conn.exec_driver_sql("ALTER TABLE security_alerts ADD COLUMN event_name VARCHAR;")
                 conn.commit()
             except Exception as e:
                 print(f"Migration notice: {e}")
